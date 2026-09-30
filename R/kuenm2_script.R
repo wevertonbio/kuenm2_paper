@@ -46,15 +46,22 @@ str(occ_data)
 
 # Visualize occurrences in a interactive map
 pts <- spatialize(occ_data, long = "x", lat = "y")
-mapview(pts)
+plot(pts)
 
 #Raster with environmental variables
 var <- terra::rast(system.file("extdata", "Current_variables.tif",
                                package = "kuenm2")) #Data example
 plot(var)
 
+# Variables were masked using this calibration area:
+ca <- terra::vect(system.file("extdata", "m.gpkg",
+                               package = "kuenm2"))
+plot(ca)
+plot(pts, add = TRUE)
+
 # Remove cell duplicates
-# Excluding records that are not exact coordinate duplicates but are located within the same pixel.
+# Excluding records that are not exact coordinate duplicates but are located
+# within the same pixel.
 occ_unique <- remove_cell_duplicates(data = occ_data, x = "x", y = "y",
                                      raster_layer = var)
 
@@ -80,6 +87,26 @@ head(sp_swd$formula_grid)
 #Number of candidate models
 nrow(sp_swd$formula_grid)
 
+#### Distribution of data for models ####
+# Explore spatial distribution
+# Create color-blind friendly pallete
+cb <- c("#D55E00", "#56B4E9", "#009E73", "#F0E442")
+pbg <- explore_partition_geo(data = sp_swd, raster_variables = var[[1]],
+                             custom_partition_palette = cb)
+# Plot exploration results in geography
+terra::plot(pbg)
+# Save plot
+png(filename = file.path(figure_path, "2. Partition_geo.png"), res = 600,
+    units = "in", height = 3.5, width = 7)
+terra::plot(
+  pbg, nr = 1,
+  mar = c(8, 1.5, 2, 0.5),
+  plg = list(x = "bottom",
+             horiz = FALSE,
+             nudge = c(0, -4),
+             cex = 1.45,
+             size = c(1.5, 1)))
+dev.off()
 #### Explore variable distribution for occurrence and background points ####
 ?explore_calibration_hist
 calib_data <- explore_calibration_hist(data = sp_swd, #Output of prepare_data
@@ -87,36 +114,22 @@ calib_data <- explore_calibration_hist(data = sp_swd, #Output of prepare_data
                                        raster_variables = var) #A SpatRaster of variables)
 
 #Plot
-plot_calibration_hist(calib_data, lines = TRUE,
-                      which_lines = c("range", "cl", "mean"))
+plot_calibration_hist(calib_data,
+                      variables = c("bio_1", "bio_12", "SoilType"),
+                      lines = FALSE)
 
 # Save plot
-png(filename = file.path(figure_path, "1. Histogram.png"), res = 600,
-    units = "in", height = 5, width = 8)
-plot_calibration_hist(calib_data, lines = TRUE,
-                      which_lines = c("range", "cl", "mean"))
-dev.off()
-
-
-#Color legend:
-## Gray: entire area
-## Blue: background points
-## Green: presences
-## Solid line: ranges (maximum and minimum)
-## Dashed line: confidence interval at 95%
-## Dotted line: mean
-
-#### Distribution of data for models ####
-# Explore spatial distribution
-pbg <- explore_partition_geo(data = sp_swd, raster_variables = var[[1]])
-
-# Plot exploration results in geography
-terra::plot(pbg)
-
-# Save plot
-png(filename = file.path(figure_path, "2. Partition_geo.png"), res = 600,
-    units = "in", height = 6, width = 6.8)
-terra::plot(pbg)
+png(filename = file.path(figure_path, "2. Histograms.png"),
+    res = 600, units = "in", height = 3, width = 7)
+par(cex.lab = 1.2,   # axis titles
+    cex.axis = 1)  # tick labels
+plot_calibration_hist(calib_data,
+                      variables = c("bio_1", "bio_12", "SoilType"),
+                      lines = FALSE,
+                      mfrow = c(1, 3),
+                      show_legend = TRUE,
+                      legend_position = "right",
+                      legend_offset = 0.6)
 dev.off()
 
 
@@ -129,21 +142,24 @@ plot_explore_partition(explore_partition = mop_partition, space = "G",
                        type_of_plot = "simple")
 # Simple plot in environmental space
 plot_explore_partition(explore_partition = mop_partition, space = "E",
-                       type_of_plot = "simple",
+                       type_of_plot = "distance",
                        variables = c("bio_7", "bio_15"))
 
 # Save plots
-png(filename = file.path(figure_path, "3.1. Partition_extrapolation_G.png"), res = 600,
-    units = "in", height = 1.75, width = 4, pointsize = 6)
-plot_explore_partition(explore_partition = mop_partition, space = "G",
-                       type_of_plot = "simple")
-dev.off()
+# png(filename = file.path(figure_path, "3.1. Partition_extrapolation_G.png"), res = 600,
+#     units = "in", height = 3.5, width = 8)
+# plot_explore_partition(explore_partition = mop_partition, space = "G",
+#                        type_of_plot = "simple", size_text_legend = 1.7)
+# dev.off()
 
-png(filename = file.path(figure_path, "3.2. Partition_extrapolation_E.png"), res = 600,
-    units = "in", height = 1.75, width = 4, pointsize = 6)
+png(filename = file.path(figure_path, "2. Partition_extrapolation_E.png"), res = 600,
+    units = "in", height = 3.5, width = 7)
 plot_explore_partition(explore_partition = mop_partition, space = "E",
-                       type_of_plot = "simple",
-                       variables = c("bio_7", "bio_15"))
+                       type_of_plot = "distance",
+                       variables = c("bio_7", "bio_15"),
+                       size_text_legend = 1.2,
+                       legend.margin = 0.3,
+                       legend_bar_spacing = 1.3)
 dev.off()
 
 
@@ -174,22 +190,6 @@ time_calibration <- profvis(calibration(data = sp_swd, # prepare_data output
 time_calibration
 
 
-# #See results for all candidate models
-# head(m$calibration_results$Summary)
-#
-# #### Select models that perform the best among all candidates ####
-# ?select_models
-# # Use another omission rate available in the calibration_results and higher AIC
-# colnames(m$calibration_results$Summary)
-# m$omission_rate
-# m_20 <- select_models(calibration_results = m,
-#                      compute_proc = TRUE,
-#                      omission_rate = 20)  # New omission rate
-#
-# # Compare selected models
-# m$selected_models
-# m_20$selected_models
-
 #### Training partition effects ####
 # What happens when a particular partition is removed?
 # ID of models that were selected
@@ -211,6 +211,11 @@ fm <- fit_selected(calibration_results = m, #calibration output
                    n_replicates = 4, #Number of replicates
                    replicate_method = "kfolds") #Replicate type
 fm
+
+# Save fitted_model
+saveRDS(fm, file.path(my_dir, "fitted_model.rds"))
+# Load calibration data
+fm <- readRDS(file.path(my_dir, "fitted_model.rds"))
 
 # See names of selected models
 names(fm$Models)
@@ -240,14 +245,42 @@ plot(p[[1]]$Model_consensus)
 # Plot consensus between models
 plot(p$General_consensus)
 
+# Save general consensus
+png(filename = file.path(figure_path, "3. Predictions.png"), res = 600,
+    units = "in", height = 5, width = 4.35)
+plot(p$General_consensus)
+dev.off()
+
+#### Binarize predictions ####
+# Get omission error used to select models and calculate the thesholds
+fm$omission_rate
+
+# Get thresholds
+thr <- fm$thresholds$consensus
+thr
+
+# Binarize models (mean)
+plot(p$General_consensus$mean)
+mean_bin <- (p$General_consensus$mean >= thr$mean) * 1
+plot(mean_bin)
+plot(pts, add = TRUE)
+plot(new_pts, col = "white", add = TRUE)
+
+# Save
+png(filename = file.path(figure_path, "3. Binary Predictions.png"), res = 600,
+    units = "in", height = 4, width = 4)
+plot(mean_bin)
+dev.off()
+
+
 #### Variable response curves ####
 # All response curves
 all_response_curves(fm)
 
 # Save plot of response curves
-png(filename = file.path(figure_path, "5. All_response_curves.png"), res = 600,
-    units = "in", height = 3, width = 3, pointsize = 6)
-all_response_curves(fm)
+png(filename = file.path(figure_path, "3. All_response_curves.png"), res = 600,
+    units = "in", height = 2.75, width = 7)
+all_response_curves(fm, mfrow = c(1, 3))
 dev.off()
 
 
@@ -269,19 +302,46 @@ bivariate_response(models = fm, #output of fit_selected
                    modelID = "Model_313", #Which model?
                    variable1 = "bio_1", #Variable in x-axys
                    variable2 = "bio_12") #VAriable in y-axis
-
+bivariate_response(models = fm, #output of fit_selected
+                   modelID = "Model_313", #Which model?
+                   variable1 = "bio_1", #Variable in x-axys
+                   variable2 = "bio_7") #VAriable in y-axis
 bivariate_response(models = fm, #output of fit_selected
                    modelID = "Model_313", #Which model?
                    variable1 = "bio_7", #Variable in x-axys
                    variable2 = "bio_12") #VAriable in y-axis
 
+
 # Save plot of response curves
-png(filename = file.path(figure_path, "6. Bivariate response.png"), res = 600,
-    units = "in", height = 3, width = 3.2, pointsize = 6)
-bivariate_response(models = fm, #output of fit_selected
-                   modelID = "Model_313", #Which model?
-                   variable1 = "bio_1", #Variable in x-axys
-                   variable2 = "bio_12") #VAriable in y-axis
+png(file.path(figure_path, "3. Bivariate response.png"),
+    res = 600, units = "in", height = 2.5, width = 7)
+layout(matrix(1:4, nrow = 1), widths = c(1, 1, 1, 0.45))
+pares <- list(
+  c("bio_1", "bio_12"),
+  c("bio_1", "bio_7"),
+  c("bio_7", "bio_12")
+)
+for (par_vars in pares) {
+  par(mar = c(4, 4, 2, 1))
+  bivariate_response(
+    models = fm, modelID = "Model_313",
+    variable1 = par_vars[1], variable2 = par_vars[2],
+    add_bar = FALSE
+  )
+}
+# Shared bar
+cores <- rev(hcl.colors(10, "terrain"))
+limites <- seq(0, 1, length.out = 11)
+par(mar = c(4, 0, 2, 3))
+plot.new()
+plot.window(xlim = c(0, 1), ylim = c(0, 1))
+for (i in seq_along(cores)) {
+  rect(0.15, limites[i], 0.45, limites[i + 1],
+       col = cores[i], border = NA)
+}
+rect(0.15, 0, 0.45, 1, border = "black")
+axis(4, at = seq(0, 1, 0.2), pos = 0.45, las = 1)
+mtext("Suitability", side = 3, line = 0, cex = 0.65)
 dev.off()
 
 
@@ -295,8 +355,8 @@ imp_maxnet <- variable_importance(models = fm) #output of fit_selected
 enmpa::plot_importance(imp_maxnet)
 
 # Save plot of variable importance
-png(filename = file.path(figure_path, "7. Variable_importance.png"), res = 600,
-    units = "in", height = 2.8, width = 3.2, pointsize = 6)
+png(filename = file.path(figure_path, "3. Variable_importance.png"), res = 600,
+    units = "in", height = 4, width = 4)
 enmpa::plot_importance(imp_maxnet)
 dev.off()
 
@@ -309,8 +369,8 @@ head(new_occ)
 
 # Check distribution
 new_pts <- RuHere::spatialize(new_occ, long = "x", lat = "y")
-mapview(pts, col.regions = "forestgreen") +
-  mapview(new_pts, col.regions = "firebrick")
+# mapview(pts, col.regions = "forestgreen") +
+#   mapview(new_pts, col.regions = "firebrick")
 
 
 # Extract variables to occurrences
@@ -339,20 +399,6 @@ saveRDS(fm,
 # Import data
 fm <- readRDS(file.path(my_dir, "fitted_models.rds"))
 
-#### Binarize predictions ####
-# Get omission error used to select models and calculate the thesholds
-fm$omission_rate
-
-# Get thresholds
-thr <- fm$thresholds$consensus
-thr
-
-# Binarize models (mean)
-plot(p$General_consensus$mean)
-mean_bin <- (p$General_consensus$mean >= thr$mean) * 1
-plot(mean_bin)
-plot(pts, add = TRUE)
-plot(new_pts, col = "white", add = TRUE)
 
 #### Detecting changes in predictions ####
 # To compare predictions between two single scenarios representing different time periods
@@ -439,7 +485,7 @@ pr <- prepare_projection(models = fm, #output of fit_selected
 pr
 
 #Create folder to save projection results
-out_dir <- file.path("Projection_results/maxnet")
+out_dir <- file.path("Projection_results/Future")
 dir.create(out_dir, recursive = TRUE)
 
 #### Project selected models for multiple scenarios ####
@@ -481,9 +527,17 @@ plot(changes_col$Results_by_change$`Future_2041-2060_ssp126`) #List containing t
 plot(changes_col$Summary_changes) #SpatRaster with the general summary
 
 # Save summary changes
-png(filename = file.path(figure_path, "8. Summary_changes.png"), res = 600,
-    units = "in", height = 3, width = 4, pointsize = 7)
-plot(changes_col$Summary_changes) #SpatRaster with the general summary
+png(filename = file.path(figure_path, "4. Summary_changes_future.png"), res = 600,
+    units = "in", height = 4, width = 7)
+plot(changes_col$Summary_changes, #SpatRaster with the general summary
+     nr = 1,
+     mar = c(8, 1.5, 2, 0.5),
+     plg = list(
+       x = "bottom", horiz = FALSE,
+       nudge = c(0, -4.5),
+       cex = 1.45,
+       size = c(1.5, 1)
+     ))
 dev.off()
 
 #### Binarize changes based on the agreement among GCMs ####
@@ -512,9 +566,6 @@ future_stable <- binarize_changes(changes_projections = changes_col,
                                 n_gcms = 2)
 plot(future_stable)
 
-# Example with past projections...
-browseURL("https://marlonecobos.github.io/kuenm2/articles/projections_chelsa.html")
-
 #### Exploring Model Uncertainty and Variability ####
 
 #### Prediction variance coming from distinct sources in ENMs ####
@@ -533,9 +584,16 @@ terra::plot(v$`Future_2081-2100_ssp126`, range = c(0, 0.25))
 terra::plot(v$`Future_2081-2100_ssp585`, range = c(0, 0.1))
 
 # Save one of the variability results
-png(filename = file.path(figure_path, "9. Variability_Future_2081-2100_ssp585.png"), res = 600,
-    units = "in", height = 3, width = 3.2, pointsize = 6)
-terra::plot(v$`Future_2081-2100_ssp585`, range = c(0, 0.1))
+v_to_plot <- c(v$Present$from_replicates,
+               v$`Future_2081-2100_ssp585`$from_replicates,
+               v$`Future_2081-2100_ssp585`$from_gcms)
+names(v_to_plot) <- c("Present (from replicates)",
+                      "Future (from replicates)",
+                      "Future (from GCMs)")
+plot(v_to_plot)
+png(filename = file.path(figure_path, "5. Variability_Future_2081-2100_ssp585.png"), res = 600,
+    units = "in", height = 2.8, width = 7)
+terra::plot(v_to_plot, range = c(0, 0.07), nr = 1)
 dev.off()
 
 #### Analysis of extrapolation risks using the MOP metric ####
@@ -561,11 +619,13 @@ dir.create(out_dir_mop, recursive = TRUE)
 
 # MOP
 kmop <- projection_mop(data = fm, projection_data = pr,
+                       na_in_range = FALSE,
                        subset_variables = TRUE,
                        calculate_distance = TRUE,
                        out_dir = out_dir_mop,
                        type = "detailed",
-                       overwrite = TRUE, progress_bar = FALSE)
+                       overwrite = TRUE,
+                       progress_bar = TRUE)
 kmop
 
 # Import results from MOP runs
@@ -585,7 +645,8 @@ terra::plot(mop_ssp585_2100$distances)
 terra::plot(mop_ssp585_2100$basic)
 
 # Simple
-# number of environmental variables in the projected area that outside training conditions
+# number of environmental variables in the projected area that outside training
+# conditions
 terra::plot(mop_ssp585_2100$simple)
 
 # Detailed
@@ -593,19 +654,196 @@ terra::plot(mop_ssp585_2100$simple)
 terra::plot(mop_ssp585_2100$towards_high_end$`Future_2081-2100_ssp585_ACCESS-CM2`)
 
 # Combined
+terra::plot(mop_ssp585_2100$towards_low_combined)
+terra::plot(mop_ssp585_2100$towards_high_combined)
 
+# Save plots mops
+mop_to_save <- c(mop_ssp585_2100$distances$`Future_2081-2100_ssp585_ACCESS-CM2`,
+                 mop_ssp585_2100$towards_low_combined$`Future_2081-2100_ssp585_ACCESS-CM2`,
+                 mop_ssp585_2100$towards_high_combined$`Future_2081-2100_ssp585_ACCESS-CM2`)
+names(mop_to_save) <- c("Distance", "Towards low", "Towards high")
+plot(mop_to_save)
 
-# Sabe plots mops
-png(filename = file.path(figure_path, "10. Mop_distance.png"), res = 600,
-    units = "in", height = 3, width = 3.5, pointsize = 5.9)
-terra::plot(mop_ssp585_2100$distances)
+png(filename = file.path(figure_path, "5. Mop_distance.png"), res = 600,
+    units = "in", height = 3, width = 9.5, pointsize = 14)
+terra::plot(mop_to_save, nr = 1)
 dev.off()
 
-png(filename = file.path(figure_path, "10. Mop_combined_high.png"), res = 600,
-    units = "in", height = 3, width = 3.5, pointsize = 5.9)
-terra::plot(mop_ssp585_2100$towards_high_combined$`Future_2081-2100_ssp585_ACCESS-CM2`)
-dev.off()
 
-
-# However, when examining the response curves, we find that the only variable showing real extrapolation is bio_7
+# However, when examining the response curves, we find that the only variable
+# showing real extrapolation is bio_7 (towards low values)
 all_response_curves(fm)
+
+
+#### Projections for past climates (LGM from CHELSA) ####
+
+# In this example, we use present and LGM variables from CHELSA
+# located in the "inst/extdata" folder of the package.
+# See the vignette for more details about how they were downloaded and processed
+# https://marlonecobos.github.io/kuenm2/articles/projections_chelsa.html
+present_lgm_dir <- system.file("extdata", package = "kuenm2")
+
+# Define an output directory
+out_dir <- file.path(my_dir, "Projection_variables")
+
+# List files for present-day conditions
+present_list <- list.files(path = present_lgm_dir,
+                           pattern = "Current_CHELSA", # Select only CHELSA present-day files
+                           full.names = TRUE)
+
+# List files for LGM conditions
+lgm_list <- list.files(path = present_lgm_dir,
+                       pattern = "LGM", # Select only LGM files
+                       full.names = TRUE)
+
+# Organize variables for projection
+organize_for_projection(output_dir = out_dir,
+                        variable_names = c("bio1", "bio7", "bio12", "bio15"),
+                        present_file = present_list,
+                        past_files = lgm_list,
+                        past_period = "LGM",
+                        past_gcm = c("CCSM4", "CNRM-CM5", "FGOALS-g2",
+                                     "IPSL-CM5A-LR", "MIROC-ESM", "MPI-ESM-P",
+                                     "MRI-CGCM3"),
+                        resample_to_present = TRUE,
+                        overwrite = TRUE)
+# Check the folder
+fs::dir_tree(out_dir)
+
+
+# Let’s import a fitted_model object provided as example data in kuenm2.
+# This object was created in a process that used current variables from CHELSA
+data(fitted_model_chelsa, package = "kuenm2")
+
+# Now, let’s prepare data for model projections to multiple scenarios.
+# Define present_dir and past_dir
+in_dir_present <- file.path(out_dir, "Present")
+in_dir_past <- file.path(out_dir, "Past")
+
+# Prepare projections using fitted models to check variables
+pr_past <- prepare_projection(models = fitted_model_chelsa,
+                         present_dir = in_dir_present,  # Directory with present variables
+                         past_dir = in_dir_past,
+                         past_period = "LGM",
+                         past_gcm = c("CCSM4", "CNRM-CM5", "FGOALS-g2",
+                                      "IPSL-CM5A-LR", "MIROC-ESM", "MPI-ESM-P",
+                                      "MRI-CGCM3"),
+                         future_dir = NULL,  # NULL because we won't project to the Future
+                         future_period = NULL,
+                         future_pscen = NULL,
+                         future_gcm = NULL)
+pr_past
+
+# Projecting models
+out_dir_projections <- file.path("Projection_results/Past")
+dir.create(out_dir_projections, recursive = TRUE)
+
+# Project selected models to multiple scenarios
+p_past <- project_selected(models = fitted_model_chelsa,
+                      projection_data = pr_past,
+                      out_dir = out_dir_projections,
+                      write_replicates = TRUE,
+                      progress_bar = TRUE,
+                      overwrite = TRUE)
+
+# Import mean of each projected scenario
+p_mean_past <- import_results(projection = p_past, consensus = "mean")
+
+# Plot all scenarios
+terra::plot(p_mean_past, cex.main = 0.8)
+
+# Detecting changes
+# Run function to detect changes
+changes_past <- projection_changes(model_projections = p_past,
+                                   consensus = "mean",
+                                   output_dir = out_dir_projections,
+                                   write_bin_models = TRUE,  # Write individual binary results
+                                   return_raster = TRUE, overwrite = TRUE)
+
+# Set colors
+changes_past <- colors_for_changes(changes_projections = changes_past)
+
+# Plot
+terra::plot(changes_past$Summary_changes)
+
+# Save past changes
+png(filename = file.path(figure_path, "4. Changes_past.png"), res = 600,
+    units = "in", height = 4, width = 5, pointsize = 7)
+plot(changes_past$Summary_changes, #SpatRaster with the general summary
+     plg = list(cex = 1.45,
+                size = c(1.5, 1)),
+     main = "Past_LGM")
+dev.off()
+
+# We can use the binarize_changes() to highlights areas where a specified number
+# of GCMs agree on a given outcome in the projected scenario
+# For example, here we will highlight areas where ate least 2 scenarions agree
+past_suitable <- binarize_changes(changes_projections = changes_past,
+                                  outcome = "suitable",
+                                  n_gcms = 2)
+past_stable <- binarize_changes(changes_projections = changes_past,
+                                outcome = "stable-suitable",
+                                n_gcms = 2)
+past_loss <- binarize_changes(changes_projections = changes_past,
+                              outcome = "loss",
+                              n_gcms = 2)
+past_gain <- binarize_changes(changes_projections = changes_past,
+                                outcome = "gain",
+                                n_gcms = 2)
+# Merge
+past_binarized <- c(past_suitable, past_stable, past_loss, past_gain)
+names(past_binarized) <- c("Suitable", "Stable", "Loss", "Gain")
+
+# Crop using calibration area
+past_binarized <- crop(past_binarized, ca, mask = TRUE)
+plot(past_binarized)
+
+# Save binarized changes
+png(filename = file.path(figure_path, "4. Binazired_changes_past.png"), res = 600,
+    units = "in", height = 4, width = 4, pointsize = 8)
+plot(past_binarized, #SpatRaster with the general summary
+     plg = list(cex = 1.45,
+                size = c(1.5, 1)))
+dev.off()
+
+# MOP and variability with past projections
+v_past <- projection_variability(model_projections = p_past, #output of project_selected
+                                 write_files = FALSE, #write the raster files containing the computed variance?
+                                 return_rasters = TRUE) #return a list containing all the SpatRasters with the computed variance
+
+# Variability for the present
+terra::plot(v_past$Present, range = c(0, 0.12))
+
+# Save variability results
+v_past_to_plot <- c(v_past$Present$from_replicates,
+                    v_past$Past_LGM$from_replicates,
+                    v_past$Past_LGM$from_gcms)
+names(v_past_to_plot) <- c("Present (from replicates)",
+                      "Past (from replicates)",
+                      "Past (from GCMs)")
+plot(v_past_to_plot)
+png(filename = file.path(figure_path, "5. Variability_Past.png"), res = 600,
+    units = "in", height = 2.8, width = 7)
+terra::plot(v_past_to_plot, range = c(0, 0.12), nr = 1)
+dev.off()
+
+# MOP with past projections
+out_dir_mop <- file.path("MOP_results")
+kmop_past <- projection_mop(data = fitted_model_chelsa,
+                            projection_data = pr_past,
+                            na_in_range = FALSE,
+                            subset_variables = TRUE,
+                            calculate_distance = TRUE,
+                            out_dir = out_dir_mop,
+                            type = "detailed",
+                            overwrite = TRUE,
+                            progress_bar = TRUE)
+kmop_past
+
+# Import results from MOP runs
+mop_past <- import_results(projection = kmop_past,
+                           past_period = "LGM")
+
+plot(mop_past$distances$Present)
+plot(mop_past$towards_low_combined)
+plot(mop_past$towards_low_combined)
