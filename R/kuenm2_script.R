@@ -23,6 +23,9 @@ browseURL("https://marlonecobos.github.io/kuenm2/index.html")
 #Load packages
 library(kuenm2)
 library(terra)
+
+
+# Optional packages (for spatial visualization)
 library(RuHere)
 library(mapview)
 library(profvis)
@@ -73,10 +76,12 @@ global(var, fun="notNA")
 ?prepare_data
 sp_swd <- prepare_data(algorithm = "maxnet", #Algorithm: maxnet or glm
                        occ = occ_unique, #Dataframe with occurrences
-                       species = "Myrcia hatschbachii", #Name of the species (OPTIONAL)
+                       species = "Araucaria angustifolia", #Name of the species (OPTIONAL)
                        x = "x", y = "y", #Column names with long and lat
                        raster_variables = var, #SpatRaster of variables
-                       n_background = 1000, #Number of backgrounds
+                       min_number = 2,
+                       categorical_variables = "SoilType",
+                       n_background = 1500, #Number of backgrounds
                        features = c("l", "q", "lq", "lp", "qp", "lqp"), #Feature classes
                        r_multiplier = c(0.1, 0.5, 1, 2, 3)) #Regularization parameters for maxnet
 sp_swd
@@ -103,7 +108,7 @@ terra::plot(
   mar = c(8, 1.5, 2, 0.5),
   plg = list(x = "bottom",
              horiz = FALSE,
-             nudge = c(0, -4),
+             nudge = c(0, -10.5),
              cex = 1.45,
              size = c(1.5, 1)))
 dev.off()
@@ -171,20 +176,20 @@ dev.off()
 browseURL("https://marlonecobos.github.io/kuenm2/articles/model_calibration.html#concave-curves")
 
 m <- calibration(data = sp_swd, # prepare_data output
-                 error_considered = c(10, 20), # values (in %) used to calculate the omission rate.
+                 error_considered = c(10, 15), # values (in %) used to calculate the omission rate.
                  omission_rate = 10, #Omission rate used to select the best models
                  parallel = TRUE, #Run candidate models in parallel?
-                 ncores = 8, #Number of cores for parallel processing
+                 ncores = 10, #Number of cores for parallel processing
                  remove_concave = TRUE, #Whether to test and remove concave curves
                  progress_bar = TRUE) #Whether to show a progress bar
 m
 
 # Check time processing and memory usage
 time_calibration <- profvis(calibration(data = sp_swd, # prepare_data output
-                                        error_considered = c(10, 20), # values (in %) used to calculate the omission rate.
+                                        error_considered = c(10, 15), # values (in %) used to calculate the omission rate.
                                         omission_rate = 10, #Omission rate used to select the best models
                                         parallel = TRUE, #Run candidate models in parallel?
-                                        ncores = 8, #Number of cores for parallel processing
+                                        ncores = 10, #Number of cores for parallel processing
                                         remove_concave = TRUE, #Whether to test and remove concave curves
                                         progress_bar = TRUE)) #Whether to show a progress bar)
 time_calibration
@@ -196,12 +201,17 @@ time_calibration
 m$selected_models$ID
 
 # Response curves for model 313
-partition_response_curves(calibration_results = m, modelID = 313)
+partition_response_curves(calibration_results = m,
+                          modelID = m$selected_models$ID[1])
 
 # Save calibration data
 saveRDS(m, file.path(my_dir, "calibration_data.rds"))
 # Load calibration data
 m <- readRDS(file.path(my_dir, "calibration_data.rds"))
+
+# Save summary of results
+write.csv(m$calibration_results$Summary,
+          file.path(my_dir, "calibration_summary.csv"))
 
 #### Fit selected models ####
 ?kuenm2::fit_selected
@@ -221,7 +231,7 @@ fm <- readRDS(file.path(my_dir, "fitted_model.rds"))
 names(fm$Models)
 
 # See models inside Model
-names(fm$Models$Model_313)
+names(fm$Models$Model_645)
 
 # Get omission error used to select models and calculate the theshold values
 fm$omission_rate
@@ -247,7 +257,7 @@ plot(p$General_consensus)
 
 # Save general consensus
 png(filename = file.path(figure_path, "3. Predictions.png"), res = 600,
-    units = "in", height = 5, width = 4.35)
+    units = "in", height = 5, width = 4.8, pointsize = 8)
 plot(p$General_consensus)
 dev.off()
 
@@ -264,7 +274,7 @@ plot(p$General_consensus$mean)
 mean_bin <- (p$General_consensus$mean >= thr$mean) * 1
 plot(mean_bin)
 plot(pts, add = TRUE)
-plot(new_pts, col = "white", add = TRUE)
+#plot(new_pts, col = "white", add = TRUE)
 
 # Save
 png(filename = file.path(figure_path, "3. Binary Predictions.png"), res = 600,
@@ -285,10 +295,10 @@ dev.off()
 
 
 # All response curves for model (GAM for variability across replicates)
-all_response_curves(fm, modelID = "Model_313", show_variability = TRUE)
+all_response_curves(fm, modelID = "Model_645", show_variability = TRUE)
 
 # All response curves for model  (add lines for variability across replicates)
-all_response_curves(fm, modelID = "Model_313", show_variability = TRUE,
+all_response_curves(fm, modelID = "Model_645", show_variability = TRUE,
                     show_lines = TRUE)
 
 # Increase area of extrapolation
@@ -299,15 +309,15 @@ all_response_curves(fm, extrapolation_factor = 2)
 
 #Response curves (products)
 bivariate_response(models = fm, #output of fit_selected
-                   modelID = "Model_313", #Which model?
-                   variable1 = "bio_1", #Variable in x-axys
-                   variable2 = "bio_12") #VAriable in y-axis
-bivariate_response(models = fm, #output of fit_selected
-                   modelID = "Model_313", #Which model?
+                   modelID = "Model_645", #Which model?
                    variable1 = "bio_1", #Variable in x-axys
                    variable2 = "bio_7") #VAriable in y-axis
 bivariate_response(models = fm, #output of fit_selected
-                   modelID = "Model_313", #Which model?
+                   modelID = "Model_645", #Which model?
+                   variable1 = "bio_1", #Variable in x-axys
+                   variable2 = "bio_12") #VAriable in y-axis
+bivariate_response(models = fm, #output of fit_selected
+                   modelID = "Model_645", #Which model?
                    variable1 = "bio_7", #Variable in x-axys
                    variable2 = "bio_12") #VAriable in y-axis
 
@@ -324,13 +334,13 @@ pares <- list(
 for (par_vars in pares) {
   par(mar = c(4, 4, 2, 1))
   bivariate_response(
-    models = fm, modelID = "Model_313",
+    models = fm, modelID = "Model_645",
     variable1 = par_vars[1], variable2 = par_vars[2],
     add_bar = FALSE
   )
 }
 # Shared bar
-cores <- rev(hcl.colors(10, "terrain"))
+cores <- hcl.colors(10, "Blue-Yellow")
 limites <- seq(0, 1, length.out = 11)
 par(mar = c(4, 0, 2, 3))
 plot.new()
@@ -369,9 +379,13 @@ head(new_occ)
 
 # Check distribution
 new_pts <- RuHere::spatialize(new_occ, long = "x", lat = "y")
-# mapview(pts, col.regions = "forestgreen") +
-#   mapview(new_pts, col.regions = "firebrick")
+# mapview(ca, col.regions = "gray", alpha.regions = 0.9, layer.name = "Calibration area") +
+#   mapview(pts, col.regions = "forestgreen", alpha.regions = 1, layer.name = "Presence records") +
+#   mapview(new_pts, col.regions = "firebrick", alpha.regions = 1, layer.name = "Independent data")
 
+plot(ca)
+plot(pts, add = TRUE, col = "#009E73")
+plot(new_pts, add = TRUE, col = "#D55E00")
 
 # Extract variables to occurrences
 new_data <- extract_occurrence_variables(occ = new_occ, x = "x", y = "y",
@@ -391,6 +405,20 @@ res_ind$predictions$continuous
 # Map predictions
 new_pts$predictions <- round(res_ind$predictions$continuous$General_consensus.mean, 3)
 mapview(new_pts, zcol = "predictions")
+
+# Check if predictions are classified as suitable
+new_pts$suitable <- ifelse(new_pts$predictions >= fm$thresholds$consensus$median,
+                           "Suitable", "Unsuitable")
+# Map
+mapviewOptions(legend.pos = "bottomright")
+mapview(ca, col.regions = "gray", alpha.regions = 0.9, layer.name = "Calibration area") +
+  mapview(pts, col.regions = "forestgreen", alpha.regions = 1,
+          layer.name = "Presence records", cex = 3) +
+  mapview(new_pts, zcol = "suitable",
+          col.regions = c("#56B4E9", "#D55E00"),
+          alpha.regions = 1, layer.name = "Independent data",
+          cex = 3)
+
 
 # Save the data:
 saveRDS(fm,
@@ -476,7 +504,7 @@ writeRaster(var, file.path(out_dir_current, "Variables.tif"), overwrite = T)
 pr <- prepare_projection(models = fm, #output of fit_selected
                          present_dir = out_dir_current, #Where the current variable is saved?
                          future_dir = out_dir_future, #Where future variables are saved? (nested)
-                         future_period = c("2041-2060", "2081-2100"), #Periods
+                         future_period = c("2081-2100"), #Periods
                          future_pscen = c("ssp126", "ssp585"), #Socioeconomic pathways
                          future_gcm = c("ACCESS-CM2", "MIROC6"), #GCMS
                          past_dir = NULL, #Where past variables are saved?
@@ -485,7 +513,7 @@ pr <- prepare_projection(models = fm, #output of fit_selected
 pr
 
 #Create folder to save projection results
-out_dir <- file.path("Projection_results/Future")
+out_dir <- file.path(my_dir, "Projection_results/Future")
 dir.create(out_dir, recursive = TRUE)
 
 #### Project selected models for multiple scenarios ####
@@ -504,8 +532,8 @@ list.files(out_dir, recursive = TRUE)
 fs::dir_tree(out_dir)
 
 #Import some projections
-res_present <- rast("Projection_results/maxnet/Present/Present/General_consensus.tif")
-res_future <- rast("Projection_results/maxnet/Future/2081-2100/ssp585/MIROC6/General_consensus.tif")
+res_present <- rast("my_project/Projection_results/Future/Present/Present/General_consensus.tif")
+res_future <- rast("my_project/Projection_results/Future/Future/2081-2100/ssp585/MIROC6/General_consensus.tif")
 par(mfrow = c(1,2)) #Grid of plot
 plot(res_present$mean, main = "Present")
 plot(res_future$mean, main = "2081-2100 - SSP85 - MIROC 6")
@@ -523,18 +551,82 @@ changes_col <- colors_for_changes(changes)
 #See results
 plot(changes_col$Binarized) #SpatRaster with the binarized models for each GCM
 plot(changes_col$Results_by_gcm) #SpatRaster with the computed changes for each GCM
-plot(changes_col$Results_by_change$`Future_2041-2060_ssp126`) #List containing the SpatRaster with each computed change for each GCM
+plot(changes_col$Results_by_change$`Future_2081-2100_ssp126`) #List containing the SpatRaster with each computed change for each GCM
 plot(changes_col$Summary_changes) #SpatRaster with the general summary
 
 # Save summary changes
 png(filename = file.path(figure_path, "4. Summary_changes_future.png"), res = 600,
-    units = "in", height = 4, width = 7)
+    units = "in", height = 5.5, width = 7)
 plot(changes_col$Summary_changes, #SpatRaster with the general summary
      nr = 1,
      mar = c(8, 1.5, 2, 0.5),
      plg = list(
        x = "bottom", horiz = FALSE,
-       nudge = c(0, -4.5),
+       nudge = c(0, -9),
+       cex = 1.45,
+       size = c(1.5, 1))
+     )
+dev.off()
+
+# Save supplementar figures
+png(filename = file.path(figure_path, "SX - Changes binarized.png"), res = 600,
+    units = "in", height = 7, width = 7)
+plot(changes_col$Binarized, #SpatRaster with the general summary
+     nr = 2,
+     mar = c(2.0, 1.2, 1.6, 0.8),
+     cex.main = 0.8,
+     plg = list(
+       x = "bottom", horiz = FALSE,
+       nudge = c(0, -5),
+       cex = 1.45,
+       size = c(1.5, 1)
+     ))
+dev.off()
+
+png(filename = file.path(figure_path, "SX - Changes by gcm.png"), res = 600,
+    units = "in", height = 10.6, width = 7.2)
+plot(changes_col$Results_by_gcm, # SpatRaster with the general summary
+     nr = 2,
+     mar = c(1.2, 3.0, 1.2, 0.4),
+     cex.main = 0.8,
+     plg = list(
+       x = "bottom", horiz = FALSE,
+       nudge = c(0, -6),
+       cex = 1.45,
+       size = c(1.5, 1)
+     ))
+dev.off()
+
+
+png(filename = file.path(figure_path, "SX - Results by change_Future_2081-2100_ssp126.png"), res = 600,
+    units = "in", height = 4, width = 10.5)
+# Reorder
+a <- changes_col$Results_by_change$`Future_2081-2100_ssp126`
+a <- a[[c("Stable unsuitable", "Loss", "Stable suitable" )]]
+plot(a, #SpatRaster with the general summary
+     nr = 1,
+     mar = c(1.1, 0.8, 1.2, 0.4),
+     cex.main = 0.8,
+     plg = list(
+       x = "bottom", horiz = FALSE,
+       nudge = c(3, -0.35),
+       cex = 1.45,
+       size = c(1.5, 1)
+))
+dev.off()
+
+png(filename = file.path(figure_path, "SX - Results by change_Future_2081-2100_ssp585.png"), res = 600,
+    units = "in", height = 4, width = 10.5)
+# Reorder
+a <- changes_col$Results_by_change$`Future_2081-2100_ssp585`
+a <- a[[c("Stable unsuitable", "Loss", "Stable suitable" )]]
+plot(a, #SpatRaster with the general summary
+     nr = 1,
+     mar = c(1.1, 0.8, 1.2, 0.4),
+     cex.main = 0.8,
+     plg = list(
+       x = "bottom", horiz = FALSE,
+       nudge = c(3, -0.35),
        cex = 1.45,
        size = c(1.5, 1)
      ))
@@ -571,17 +663,18 @@ plot(future_stable)
 #### Prediction variance coming from distinct sources in ENMs ####
 ?projection_variability
 v <- projection_variability(model_projections = ps, #output of project_selected
+                            consensus = "mean",
                             write_files = FALSE, #write the raster files containing the computed variance?
                             return_rasters = TRUE) #return a list containing all the SpatRasters with the computed variance
 
 # Variability for the present
-terra::plot(v$Present, range = c(0, 0.15))
+terra::plot(v$Present, range = c(0, 0.015))
 
 # Variability for Future_2081-2100_ssp126
-terra::plot(v$`Future_2081-2100_ssp126`, range = c(0, 0.25))
+terra::plot(v$`Future_2081-2100_ssp126`, range = c(0, 0.12))
 
 # Variability for Future_2081-2100_ssp585
-terra::plot(v$`Future_2081-2100_ssp585`, range = c(0, 0.1))
+terra::plot(v$`Future_2081-2100_ssp585`, range = c(0, 0.12))
 
 # Save one of the variability results
 v_to_plot <- c(v$Present$from_replicates,
@@ -592,8 +685,10 @@ names(v_to_plot) <- c("Present (from replicates)",
                       "Future (from GCMs)")
 plot(v_to_plot)
 png(filename = file.path(figure_path, "5. Variability_Future_2081-2100_ssp585.png"), res = 600,
-    units = "in", height = 2.8, width = 7)
-terra::plot(v_to_plot, range = c(0, 0.07), nr = 1)
+    units = "in", height = 2.8, width = 8)
+terra::plot(v_to_plot,
+            #range = c(0, 0.12),
+            nr = 1)
 dev.off()
 
 #### Analysis of extrapolation risks using the MOP metric ####
@@ -614,7 +709,7 @@ terra::plot(future_ACCESS_CM2$bio_1,
             breaks = c(-Inf, 22.53, Inf))  # Highlight regions with values above 22.53ºC
 
 #Create folder to save MOP results
-out_dir_mop <- file.path("MOP_results")
+out_dir_mop <- file.path(my_dir, "MOP_results")
 dir.create(out_dir_mop, recursive = TRUE)
 
 # MOP
@@ -622,6 +717,7 @@ kmop <- projection_mop(data = fm, projection_data = pr,
                        na_in_range = FALSE,
                        subset_variables = TRUE,
                        calculate_distance = TRUE,
+                       where_distance = "all",
                        out_dir = out_dir_mop,
                        type = "detailed",
                        overwrite = TRUE,
@@ -665,14 +761,75 @@ names(mop_to_save) <- c("Distance", "Towards low", "Towards high")
 plot(mop_to_save)
 
 png(filename = file.path(figure_path, "5. Mop_distance.png"), res = 600,
-    units = "in", height = 3, width = 9.5, pointsize = 14)
+    units = "in", height = 3, width = 10.5, pointsize = 14)
 terra::plot(mop_to_save, nr = 1)
 dev.off()
 
 
 # However, when examining the response curves, we find that the only variable
-# showing real extrapolation is bio_7 (towards low values)
+# showing real extrapolation is bio_1 (towards low values)
 all_response_curves(fm)
+
+# Supplementary figures of MOP
+# 2100 - SSP 126
+mop_ssp126_2100 <- import_results(projection = kmop,
+                                  future_period = "2081-2100",
+                                  future_pscen = "ssp126")
+ms3 <- list(
+  "Distance (ACCESS-CM2)" = mop_ssp126_2100$distances$`Future_2081-2100_ssp126_ACCESS-CM2`,
+  "Distance (MIROC6)" = mop_ssp126_2100$distances$`Future_2081-2100_ssp126_MIROC6`,
+  "Basic (ACCESS-CM2)" = mop_ssp126_2100$basic$`Future_2081-2100_ssp126_ACCESS-CM2`,
+  "Basic (MIROC6)" = mop_ssp126_2100$basic$`Future_2081-2100_ssp126_MIROC6`,
+  "simple (ACCESS-CM2)" = mop_ssp126_2100$simple$`Future_2081-2100_ssp126_ACCESS-CM2`,
+  "simple (MIROC6)" = mop_ssp126_2100$simple$`Future_2081-2100_ssp126_MIROC6`,
+  "Towards low end\n(ACCESS-CM2 - bio_12) " = mop_ssp126_2100$towards_low_end$`Future_2081-2100_ssp126_ACCESS-CM2`$bio_12,
+  "Towards high end\n(ACCESS-CM2 - bio_1) " = mop_ssp126_2100$towards_high_end$`Future_2081-2100_ssp126_ACCESS-CM2`$bio_1,
+  "Towards high end\n(ACCESS-CM2 - bio_7) " = mop_ssp126_2100$towards_high_end$`Future_2081-2100_ssp126_ACCESS-CM2`$bio_7,
+  "Towards high end\n(ACCESS-CM2 - bio_12) " = mop_ssp126_2100$towards_high_end$`Future_2081-2100_ssp126_ACCESS-CM2`$bio_12,
+  "Towards high end\n(MIROC6- bio_1) " = mop_ssp126_2100$towards_high_end$`Future_2081-2100_ssp126_MIROC6`$bio_1,
+  "Towards high end\n(MIROC6- bio_7) " = mop_ssp126_2100$towards_high_end$`Future_2081-2100_ssp126_MIROC6`$bio_7,
+  "Towards high end\n(MIROC6- bio_12) " = mop_ssp126_2100$towards_high_end$`Future_2081-2100_ssp126_MIROC6`$bio_12,
+  "Towards low combined\n(ACCESS-CM2)" = mop_ssp126_2100$towards_low_combined$`Future_2081-2100_ssp126_ACCESS-CM2`,
+  "Towards high combined\n(ACCESS-CM2)" = mop_ssp126_2100$towards_high_combined$`Future_2081-2100_ssp126_ACCESS-CM2`,
+  "Towards high combined\n(MIROC6)" = mop_ssp126_2100$towards_high_combined$`Future_2081-2100_ssp126_MIROC6`) |>
+  rast()
+plot(ms3)
+
+png(filename = file.path(figure_path, "SX - MOPS_Future_2081-2100_ssp126.png"), res = 600,
+    units = "in", height = 8, width = 9.9)
+plot(ms3, nr = 4, cex.main = 0.8)
+dev.off()
+
+
+# 2100 - SSP 585
+mop_ssp585_2100 <- import_results(projection = kmop,
+                                  future_period = "2081-2100",
+                                  future_pscen = "ssp585")
+ms4 <- list(
+  "Distance (ACCESS-CM2)" = mop_ssp585_2100$distances$`Future_2081-2100_ssp585_ACCESS-CM2`,
+  "Distance (MIROC6)" = mop_ssp585_2100$distances$`Future_2081-2100_ssp585_MIROC6`,
+  "Basic (ACCESS-CM2)" = mop_ssp585_2100$basic$`Future_2081-2100_ssp585_ACCESS-CM2`,
+  "Basic (MIROC6)" = mop_ssp585_2100$basic$`Future_2081-2100_ssp585_MIROC6`,
+  "simple (ACCESS-CM2)" = mop_ssp585_2100$simple$`Future_2081-2100_ssp585_ACCESS-CM2`,
+  "simple (MIROC6)" = mop_ssp585_2100$simple$`Future_2081-2100_ssp585_MIROC6`,
+  "Towards low end\n(ACCESS-CM2 - bio_12) " = mop_ssp585_2100$towards_low_end$`Future_2081-2100_ssp585_ACCESS-CM2`$bio_12,
+  "Towards high end\n(ACCESS-CM2 - bio_1) " = mop_ssp585_2100$towards_high_end$`Future_2081-2100_ssp585_ACCESS-CM2`$bio_1,
+  "Towards high end\n(ACCESS-CM2 - bio_7) " = mop_ssp585_2100$towards_high_end$`Future_2081-2100_ssp585_ACCESS-CM2`$bio_7,
+  "Towards high end\n(ACCESS-CM2 - bio_12) " = mop_ssp585_2100$towards_high_end$`Future_2081-2100_ssp585_ACCESS-CM2`$bio_12,
+  "Towards high end\n(MIROC6- bio_1) " = mop_ssp585_2100$towards_high_end$`Future_2081-2100_ssp585_MIROC6`$bio_1,
+  "Towards high end\n(MIROC6- bio_7) " = mop_ssp585_2100$towards_high_end$`Future_2081-2100_ssp585_MIROC6`$bio_7,
+  "Towards high end\n(MIROC6- bio_12) " = mop_ssp585_2100$towards_high_end$`Future_2081-2100_ssp585_MIROC6`$bio_12,
+  "Towards low combined\n(ACCESS-CM2)" = mop_ssp585_2100$towards_low_combined$`Future_2081-2100_ssp585_ACCESS-CM2`,
+  "Towards high combined\n(ACCESS-CM2)" = mop_ssp585_2100$towards_high_combined$`Future_2081-2100_ssp585_ACCESS-CM2`,
+  "Towards high combined\n(MIROC6)" = mop_ssp585_2100$towards_high_combined$`Future_2081-2100_ssp585_MIROC6`) |>
+  rast()
+plot(ms4)
+
+png(filename = file.path(figure_path, "SX - MOPS_Future_2081-2100_ssp585.png"), res = 600,
+    units = "in", height = 8, width = 10)
+plot(ms4, nr = 4, cex.main = 0.8)
+dev.off()
+
 
 
 #### Projections for past climates (LGM from CHELSA) ####
@@ -702,9 +859,8 @@ organize_for_projection(output_dir = out_dir,
                         present_file = present_list,
                         past_files = lgm_list,
                         past_period = "LGM",
-                        past_gcm = c("CCSM4", "CNRM-CM5", "FGOALS-g2",
-                                     "IPSL-CM5A-LR", "MIROC-ESM", "MPI-ESM-P",
-                                     "MRI-CGCM3"),
+                        past_gcm = c("CCSM4", "MIROC-ESM",
+                                     "MPI-ESM-P", "MRI-CGCM3"),
                         resample_to_present = TRUE,
                         overwrite = TRUE)
 # Check the folder
@@ -725,9 +881,8 @@ pr_past <- prepare_projection(models = fitted_model_chelsa,
                          present_dir = in_dir_present,  # Directory with present variables
                          past_dir = in_dir_past,
                          past_period = "LGM",
-                         past_gcm = c("CCSM4", "CNRM-CM5", "FGOALS-g2",
-                                      "IPSL-CM5A-LR", "MIROC-ESM", "MPI-ESM-P",
-                                      "MRI-CGCM3"),
+                         past_gcm = c("CCSM4", "MIROC-ESM",
+                                      "MPI-ESM-P", "MRI-CGCM3"),
                          future_dir = NULL,  # NULL because we won't project to the Future
                          future_period = NULL,
                          future_pscen = NULL,
@@ -735,7 +890,7 @@ pr_past <- prepare_projection(models = fitted_model_chelsa,
 pr_past
 
 # Projecting models
-out_dir_projections <- file.path("Projection_results/Past")
+out_dir_projections <- file.path(my_dir, "Projection_results/Past")
 dir.create(out_dir_projections, recursive = TRUE)
 
 # Project selected models to multiple scenarios
@@ -799,7 +954,7 @@ past_binarized <- crop(past_binarized, ca, mask = TRUE)
 plot(past_binarized)
 
 # Save binarized changes
-png(filename = file.path(figure_path, "4. Binazired_changes_past.png"), res = 600,
+png(filename = file.path(figure_path, "4. Binarized_changes_past.png"), res = 600,
     units = "in", height = 4, width = 4, pointsize = 8)
 plot(past_binarized, #SpatRaster with the general summary
      plg = list(cex = 1.45,
@@ -812,7 +967,7 @@ v_past <- projection_variability(model_projections = p_past, #output of project_
                                  return_rasters = TRUE) #return a list containing all the SpatRasters with the computed variance
 
 # Variability for the present
-terra::plot(v_past$Present, range = c(0, 0.12))
+terra::plot(v_past$Present, range = c(0, 0.005))
 
 # Save variability results
 v_past_to_plot <- c(v_past$Present$from_replicates,
@@ -823,8 +978,10 @@ names(v_past_to_plot) <- c("Present (from replicates)",
                       "Past (from GCMs)")
 plot(v_past_to_plot)
 png(filename = file.path(figure_path, "5. Variability_Past.png"), res = 600,
-    units = "in", height = 2.8, width = 7)
-terra::plot(v_past_to_plot, range = c(0, 0.12), nr = 1)
+    units = "in", height = 2.8, width = 8)
+terra::plot(v_past_to_plot,
+            #range = c(0, 0.11),
+            nr = 1)
 dev.off()
 
 # MOP with past projections
@@ -847,3 +1004,63 @@ mop_past <- import_results(projection = kmop_past,
 plot(mop_past$distances$Present)
 plot(mop_past$towards_low_combined)
 plot(mop_past$towards_low_combined)
+
+# Save plots mops
+mop_to_save_past <- c(
+  mop_past$distances$`Past_LGM_MIROC-ESM`,
+  mop_past$towards_low_combined$`Past_LGM_MIROC-ESM`,
+  mop_past$towards_high_combined$`Past_LGM_MIROC-ESM`)
+
+names(mop_to_save_past) <- c("Distance", "Towards low", "Towards high")
+plot(mop_to_save_past)
+
+png(filename = file.path(figure_path, "5. Mop_distance_past.png"), res = 600,
+    units = "in", height = 3, width = 10.5, pointsize = 14)
+terra::plot(mop_to_save_past, nr = 1)
+dev.off()
+
+
+# Supplementary material
+# Distance, basic and simples
+mop_past_distances <- list(
+  "Distance (CCSM4)" = mop_past$distances$Past_LGM_CCSM4,
+  "Distance (MIROC-ESM)" = mop_past$distances$`Past_LGM_MIROC-ESM`,
+  "Distance (MPI-ESM-P)" = mop_past$distances$`Past_LGM_MPI-ESM-P`,
+  "Distance (MRI-CGCM3)" = mop_past$distances$`Past_LGM_MRI-CGCM3`,
+  "Basic (CCSM4)" = mop_past$basic$Past_LGM_CCSM4,
+  "Basic (MIROC-ESM)" = mop_past$basic$`Past_LGM_MIROC-ESM`,
+  "Basic (MPI-ESM-P)" = mop_past$basic$`Past_LGM_MPI-ESM-P`,
+  "Basic (MRI-CGCM3)" = mop_past$basic$`Past_LGM_MRI-CGCM3`,
+  "Simple (CCSM4)" = mop_past$simple$Past_LGM_CCSM4,
+  "Simple (MIROC-ESM)" = mop_past$simple$`Past_LGM_MIROC-ESM`,
+  "Simple (MPI-ESM-P)" = mop_past$simple$`Past_LGM_MPI-ESM-P`,
+  "Simple (MRI-CGCM3)" = mop_past$simple$`Past_LGM_MRI-CGCM3`) |> rast()
+plot(mop_past_distances)
+png(filename = file.path(figure_path, "SX - MOPS_Past_distance_basic_simple.png"), res = 600,
+    units = "in", height = 8, width = 10)
+plot(mop_past_distances, nr = 3, cex.main = 0.8)
+dev.off()
+
+# Combined
+mop_past_combined <- list(
+  "Towards high end\n(CCSM4 - bio_1)" = mop_past$towards_low_end$Past_LGM_CCSM4$bio1,
+  "Towards low end\n(CCSM4 - bio_1)" = mop_past$towards_low_end$Past_LGM_CCSM4$bio1,
+  "Towards low end\n(MIROC-ESM - bio_1)" = mop_past$towards_low_end$`Past_LGM_MIROC-ESM`$bio1,
+  "Towards low end\n(MIROC-ESM - bio_7)" = mop_past$towards_low_end$`Past_LGM_MIROC-ESM`$bio7,
+  "Towards low end\n(MPI-ESM-P - bio_1)" = mop_past$towards_low_end$`Past_LGM_MPI-ESM-P`$bio1,
+  "Towards low end\n(MPI-ESM-P - bio_7)" = mop_past$towards_low_end$`Past_LGM_MPI-ESM-P`$bio7,
+  "Towards low end\n(MRI-CGCM3- bio_1)" = mop_past$towards_low_end$`Past_LGM_MRI-CGCM3`$bio1,
+  "Towards low end\n(MRI-CGCM3 - bio_7)" = mop_past$towards_low_end$`Past_LGM_MRI-CGCM3`$bio7,
+  "Towards low combined\n(CCSM4)" = mop_past$towards_low_combined$Past_LGM_CCSM4,
+  "Towards low combined\n(MIROC-ESM)" = mop_past$towards_low_combined$`Past_LGM_MIROC-ESM`,
+  "Towards low combined\n(MPI-ESM-P )" = mop_past$towards_low_combined$`Past_LGM_MPI-ESM-P`,
+  "Towards low combined\n(MRI-CGCM3)" = mop_past$towards_low_combined$`Past_LGM_MRI-CGCM3`,
+  "Towards high combined\n(CCSM4)" = mop_past$towards_high_combined$Past_LGM_CCSM4,
+  "Towards high combined\n(MIROC-ESM)" = mop_past$towards_high_combined$`Past_LGM_MIROC-ESM`,
+  # "Towards high combined\n(MPI-ESM-P )" = mop_past$towards_high_combined$`Past_LGM_MPI-ESM-P`,
+  "Towards high combined\n(MRI-CGCM3)" = mop_past$towards_high_combined$`Past_LGM_MRI-CGCM3`) |> rast()
+plot(mop_past_combined)
+png(filename = file.path(figure_path, "SX - MOPS_Past_combined.png"), res = 600,
+    units = "in", height = 10, width = 12)
+plot(mop_past_combined, nr = 4, cex.main = 0.8)
+dev.off()
